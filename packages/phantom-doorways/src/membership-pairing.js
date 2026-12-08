@@ -6,9 +6,9 @@ import {
   createPairingCode,
   parsePairingCode,
   pairingCoordinates,
-} from "../../phantom-core/src/pairing-code.js";
-import { createMembershipAdmission } from "../../phantom-core/src/membership-admission.js";
-import { parseInvite } from "../../phantom-core/src/invite.js";
+} from "@phantom-local/core/internal/pairing-code";
+import { createMembershipAdmission } from "@phantom-local/core/internal/membership-admission";
+import { parseInvite } from "@phantom-local/core/internal/invite";
 import { verifyPeerProof } from "./peer-proof.js";
 import { openPairingChannel } from "./pairing-channel.js";
 const digest = async (token) =>

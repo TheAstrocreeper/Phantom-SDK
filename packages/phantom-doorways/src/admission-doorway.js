@@ -1,7 +1,7 @@
 import {createDoorway,validateDoorway} from './interface.js';
 import {DISCOVERY_TYPES,decodeDiscovery} from './discovery.js';
 import {verifyPeerProof} from './peer-proof.js';
-import {AdmissionError} from '../../phantom-core/src/admission.js';
+import {AdmissionError} from '@phantom-local/core/internal/admission';
 
 const copy=value=>JSON.parse(JSON.stringify(value));
 /** Shared gate: transports route proofs; they never decide who is authorized. */

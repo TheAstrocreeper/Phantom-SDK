@@ -14,7 +14,8 @@
   },
   "dependencies": {
     "@noble/curves": "^2.4.0",
-    "@noble/hashes": "^2.4.0"
+    "@noble/hashes": "^2.4.0",
+    "@phantom-local/core": "0.0.1"
   },
   "files": [
     "src"

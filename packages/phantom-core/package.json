@@ -3,7 +3,17 @@
   "version": "0.0.1",
   "type": "module",
   "license": "PolyForm-Noncommercial-1.0.0",
-  "exports": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./internal/admin-lifecycle": "./src/admin-lifecycle.js",
+    "./internal/admission": "./src/admission.js",
+    "./internal/discovery": "./src/discovery.js",
+    "./internal/doorway-interface": "./src/doorway-interface.js",
+    "./internal/entry": "./src/entry.js",
+    "./internal/invite": "./src/invite.js",
+    "./internal/membership-admission": "./src/membership-admission.js",
+    "./internal/pairing-code": "./src/pairing-code.js"
+  },
   "files": [
     "src"
   ]
