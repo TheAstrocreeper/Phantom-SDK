@@ -2,6 +2,10 @@
 
 Real applications powered by Phantom SDK. Open a demo and try it across your devices.
 
+## Local file transfer
+
+[Run the Node.js quickstart](local-file-transfer/README.md) to pair two peers and verify a file transfer using installed SDK packages.
+
 ## Phantom Share
 
 [![Phantom Share — Connect. Drop. Share.](phantom-share/banner.png)](https://phantomshare.app/)
