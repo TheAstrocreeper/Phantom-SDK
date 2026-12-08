@@ -18,6 +18,18 @@
     "@phantom-local/core": "0.0.1"
   },
   "files": [
-    "src"
-  ]
+    "src",
+    "NOTICE",
+    "COMMERCIAL.md",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "description": "Browser entry point and discovery adapters for Phantom SDK.",
+  "engines": {
+    "node": ">=22"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TheAstrocreeper/Phantom-SDK.git",
+    "directory": "packages/phantom-doorways"
+  }
 }

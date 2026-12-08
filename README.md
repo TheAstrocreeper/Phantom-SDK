@@ -20,7 +20,9 @@ See [Device validation and integration notes](docs/device-validation.md) for the
 
 ## Getting started
 
-Use Node.js 22 or later to install the workspace dependencies:
+Start with the [local file-transfer quickstart](demos/local-file-transfer/README.md) to install the packages from tarballs and verify a transfer. It runs both peers in one Node.js process with an in-memory transport. To try a transfer across devices, see the [browser demos](demos/README.md).
+
+For development in this repository, clone it and use Node.js 22 or later to install the workspace dependencies:
 
 ```sh
 npm install

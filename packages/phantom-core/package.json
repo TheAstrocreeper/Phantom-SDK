@@ -15,6 +15,18 @@
     "./internal/pairing-code": "./src/pairing-code.js"
   },
   "files": [
-    "src"
-  ]
+    "src",
+    "NOTICE",
+    "COMMERCIAL.md",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "description": "Peer networking, membership, and file distribution for Phantom SDK.",
+  "engines": {
+    "node": ">=22"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TheAstrocreeper/Phantom-SDK.git",
+    "directory": "packages/phantom-core"
+  }
 }
