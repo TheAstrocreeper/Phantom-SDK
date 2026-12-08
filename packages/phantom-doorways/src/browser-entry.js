@@ -1,16 +1,16 @@
-import {createControlStore} from '../../phantom-core/src/admin-lifecycle.js';
+import {createControlStore} from '@phantom-local/core/internal/admin-lifecycle';
 import {withNativeEntry} from './native-entry.js';
 import {createRelayManager} from './relay-manager.js';
-import {createPhantomEntry} from '../../phantom-core/src/entry.js';
+import {createPhantomEntry} from '@phantom-local/core/internal/entry';
 import {verifyPeerProof} from './peer-proof.js';
 import {createNostrIdentity} from './nostr-crypto.js';
 import {createNostrDoorway} from './nostr-doorway.js';
 import {createWebSocketDoorway} from './index.js';
 import {adaptWebSocketDoorway,validateDoorway,DoorwayConfigurationError} from './interface.js';
 import {createCompositeDoorway} from './composite.js';
-import {createAdmissionCheckpoint, AdmissionError} from '../../phantom-core/src/admission.js';
+import {createAdmissionCheckpoint, AdmissionError} from '@phantom-local/core/internal/admission';
 import {withAdmissionDoorway} from './admission-doorway.js';
-import {parseInvite, encodeInvite} from '../../phantom-core/src/invite.js';
+import {parseInvite, encodeInvite} from '@phantom-local/core/internal/invite';
 /** Private reusable identity seed. Applications own its storage and custody. */
 export function createBrowserIdentity(){return createNostrIdentity().exportSeed();}
 /** One entry API; service selection belongs to the adapter composition layer. */

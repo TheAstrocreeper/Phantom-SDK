@@ -2,7 +2,7 @@ import {defaultRTCConfiguration} from './rtc-configuration.js';
 import { projectNetworkState } from './network-state.js';
 import { resolvePeerIdentity, validatePeerName } from './identity.js';
 export { createPeerIdentity } from './identity.js';
-import { bridgeDoorway } from '../../phantom-doorways/src/interface.js';
+import { bridgeDoorway } from './doorway-interface.js';
 import {isConciergeProtocol,migrateStorage,normalizeCommand} from './compatibility.js';
 import { createNetworkEngine } from './network-engine.js';
 import { createNetworkPermissions } from './network-permissions.js';
