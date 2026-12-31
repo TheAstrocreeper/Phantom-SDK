@@ -151,7 +151,7 @@ export function createFileDistribution({core,crypto=globalThis.crypto,emit=()=>{
    while(outstanding<window&&receiveSlots()<maxReceiveSlots){const index=nextIndex(d,peer);if(index<0)break;
     if(!d.attempts.has(index))d.attempts.set(index,new Map());const attempts=d.attempts.get(index);attempts.set(peer,(attempts.get(peer)||0)+1);
     const pending={peer,processing:false,requestedAt:now(),requestedWall:Date.now(),trace:core.createFileTrace?.(peer,{id,index},null,true)};
-    const expire=()=>{if(downloads.get(d.key)!==d||d.pending.get(index)!==pending)return;if(pending.processing){fail(id,new Error('Chunk verification timed out'),key);return;}
+    const expire=()=>{if(downloads.get(d.key)!==d||d.pending.get(index)!==pending)return;if(pending.processing)return;
      // Other verified chunks prove the same source is still delivering its window.
      const remaining=requestTimeoutMs-(Date.now()-Math.max(pending.requestedWall,d.peerProgress.get(peer)??0));
      if(remaining>0){pending.timer=setTimeout(expire,remaining);return;}
@@ -170,7 +170,11 @@ export function createFileDistribution({core,crypto=globalThis.crypto,emit=()=>{
   if(event.type==='INCOMING_MSG'&&p.sys==='PHANTOM_FILE_MANIFEST'){const row=offers.get(from+':'+f?.id);if(!row||!Array.isArray(f.hashes)||f.hashes.length>64||!Number.isInteger(f.offset)||f.offset<0||f.offset+f.hashes.length>row.m.total||f.hashes.some(h=>! /^[0-9a-f]{64}$/.test(h)))return;for(let i=0;i<f.hashes.length;i++)row.hashes.set(f.offset+i,f.hashes[i]);await finishManifest(from,row);return;}
   if(event.type==='INCOMING_MSG'&&p.sys==='PHANTOM_FILE_REQUEST'){if(manifests.has(f?.id)&&allowed(f.id,manifests.get(f.id).distributionId))queueChunk(from,f.id,f.index);return;}
   if(event.type==='INCOMING_MSG'&&p.sys==='PHANTOM_FILE_MISSING'){const d=[...downloads.values()].find(d=>d.m.id===f?.id&&d.pending.get(f.index)?.peer===from),pending=d?.pending.get(f.index);if(pending?.peer===from){d.attempts.get(f.index)?.set(from,maxAttemptsPerPeer);clearTimeout(pending.timer);d.pending.delete(f.index);returnIndex(d,f.index);pump(f.id,d.key);}return;}
-  if(event.type==='FILE_BIN_CHUNK'){const d=[...downloads.values()].find(d=>d.m.id===f?.id&&d.pending.get(f.index)?.peer===from),pending=d?.pending.get(f.index);if(!d||pending?.peer!==from||pending.processing)return;pending.processing=true;pending.trace?.('received');check(f.id);d.timings.add('requestToReceiveMs',now()-pending.requestedAt);const hashAt=now();
+  if(event.type==='FILE_BIN_CHUNK'){const d=[...downloads.values()].find(d=>d.m.id===f?.id&&d.pending.get(f.index)?.peer===from),pending=d?.pending.get(f.index);if(!d||pending?.peer!==from||pending.processing)return;pending.processing=true;
+   // Receipt owns a new bounded verification budget. An almost-expired network
+   // request must not abort a hash that has only just started.
+   clearTimeout(pending.timer);pending.timer=setTimeout(()=>{if(downloads.get(d.key)===d&&d.pending.get(f.index)===pending)fail(f.id,new Error('Chunk verification timed out'),d.key);},requestTimeoutMs);
+   pending.trace?.('received');check(f.id);d.timings.add('requestToReceiveMs',now()-pending.requestedAt);const hashAt=now();
    if(!(p.bytes instanceof ArrayBuffer)||p.bytes.byteLength!==Math.min(d.m.chunkSize,d.m.size-f.index*d.m.chunkSize)||await digest(p.bytes,crypto)!==d.m.hashes[f.index]){if(downloads.get(d.key)!==d||d.pending.get(f.index)!==pending)return;d.attempts.get(f.index)?.set(from,maxAttemptsPerPeer);clearTimeout(pending.timer);d.pending.delete(f.index);returnIndex(d,f.index);emit('fileError',{id:f.id,from,error:'Chunk failed verification'});pump(f.id,d.key);return;}
    d.timings.add('hashMs',now()-hashAt);check(f.id);if(!canUsePeer(from)||downloads.get(d.key)!==d||d.pending.get(f.index)!==pending)return;
    clearTimeout(pending.timer);d.pending.delete(f.index);d.verified.add(f.index);d.peerProgress.set(from,Date.now());

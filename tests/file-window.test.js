@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createMemoryChunkStore,createFileDistribution} from '../packages/phantom-core/src/files.js';
 const tick=()=>new Promise(r=>setImmediate(r));
-async function fixture({window=8,sourceWindow=window,delay=0,timeout=1000,drop=()=>false,readDelay=0,sourceReadBlockBytes=0,corruptSource=false,receiverStore,receiverCrypto,receiverAllowed=()=>true,length=32*1024,onProgress=()=>{},chunkSize=1024,maxChunkBytes=65536,scoped=false,traced=false}={}){
+async function fixture({window=8,sourceWindow=window,delay=0,timeout=1000,drop=()=>false,readDelay=0,sourceReadBlockBytes=0,corruptSource=false,receiverStore,receiverCrypto,receiverAllowed=()=>true,length=32*1024,onProgress=()=>{},chunkSize=1024,maxChunkBytes=65536,scoped=false,traced=false,holdChunk=null}={}){
  const ids=['a'.repeat(16),'b'.repeat(16)],listeners=[new Set(),new Set()],requests=[],events=[],timers=new Set(),sent=[],timings=[],traces=[];let offered,reading=0,peakReads=0,sourceReadCalls=0,prepared=false;
  const offer=new Promise(r=>offered=r);
  const schedule=fn=>{if(!delay)return queueMicrotask(fn);const t=setTimeout(()=>{timers.delete(t);fn();},delay);timers.add(t);};
- const cores=ids.map((id,i)=>({onEvent(fn){listeners[i].add(fn);return()=>listeners[i].delete(fn);},command(type,p){const j=ids.indexOf(p.to),deliver=e=>{for(const f of listeners[j])f(e);};if(type==='SEND_DM'){if(p.sys==='PHANTOM_FILE_REQUEST')requests.push(p.file.index);schedule(()=>deliver({type:'INCOMING_MSG',payload:{from:id,...p}}));}else{sent.push(p.file.index);if(!drop(p.file.index,requests.filter(x=>x===p.file.index).length))schedule(()=>deliver({type:'FILE_BIN_CHUNK',payload:{from:id,file:p.file,bytes:p.bytes}}));queueMicrotask(()=>{for(const f of listeners[i])f({type:'FILE_BIN_CHUNK_SENT',payload:{to:p.to,file:p.file,ok:true}});});}}}));
+ const cores=ids.map((id,i)=>({onEvent(fn){listeners[i].add(fn);return()=>listeners[i].delete(fn);},command(type,p){const j=ids.indexOf(p.to),deliver=e=>{for(const f of listeners[j])f(e);};if(type==='SEND_DM'){if(p.sys==='PHANTOM_FILE_REQUEST')requests.push(p.file.index);schedule(()=>deliver({type:'INCOMING_MSG',payload:{from:id,...p}}));}else{sent.push(p.file.index);if(!drop(p.file.index,requests.filter(x=>x===p.file.index).length)){const release=()=>schedule(()=>deliver({type:'FILE_BIN_CHUNK',payload:{from:id,file:p.file,bytes:p.bytes}}));if(holdChunk)holdChunk(release);else release();}queueMicrotask(()=>{for(const f of listeners[i])f({type:'FILE_BIN_CHUNK_SENT',payload:{to:p.to,file:p.file,ok:true}});});}}}));
  if(scoped){const lanes=[{},{},{}];cores[0].getFileSendScope=(_to,file)=>lanes[file.index%3];}
  if(traced)cores.forEach((core,side)=>core.createFileTrace=(_peer,file)=>(stage)=>traces.push({side,index:file.index,stage,at:performance.now()}));
  const services=cores.map((core,i)=>createFileDistribution({core,maxChunkBytes,canUsePeer:i===1?receiverAllowed:()=>true,requestWindow:i===0?sourceWindow:window,requestTimeoutMs:timeout,...(i===1&&receiverStore?{chunkStore:receiverStore}:{}),...(i===1&&receiverCrypto?{crypto:receiverCrypto}:{}),emit:(type,data)=>{if(type==='fileTransferTiming')timings.push({side:i,...data});if(i===1){events.push({type,data});if(type==='fileProgress')onProgress(data);if(type==='fileOffer')offered(data);}}}));
@@ -219,4 +219,36 @@ test('file trace stages follow each local pipeline without changing delivered by
    assert.deepEqual(f.traces.filter(t=>t.side===1&&t.index===index).map(t=>t.stage),['request-sent','received','verified','write-start','write-complete']);
   }
  }finally{f.close();}
+});
+
+test('a late-arriving requested chunk receives a full bounded verification budget',async t=>{
+ t.mock.timers.enable({apis:['setTimeout','Date']});
+ let arm=false,releaseChunk,releaseHash,arrived,entered;
+ const held=new Promise(r=>arrived=r),inside=new Promise(r=>entered=r);
+ const receiverCrypto={subtle:{digest(...args){if(!arm)return crypto.subtle.digest(...args);arm=false;return new Promise(resolve=>{releaseHash=()=>resolve(crypto.subtle.digest(...args));entered();});}}};
+ const f=await fixture({window:1,length:1024,timeout:1000,receiverCrypto,holdChunk(release){releaseChunk=release;arrived();}});
+ try{
+  arm=true;const result=f.download();result.catch(()=>{});await held;
+  t.mock.timers.tick(900);releaseChunk();await inside;
+  t.mock.timers.tick(100);await tick();
+  // The request's original deadline has elapsed, but receipt owns a new budget.
+  assert.equal(f.events.some(e=>e.type==='fileError'||e.type==='fileRetry'),false);
+  t.mock.timers.tick(400);releaseHash();
+  const blob=await result;assert.deepEqual(new Uint8Array(await blob.arrayBuffer()),f.bytes);assert.deepEqual(f.requests,[0]);
+ }finally{f.close();releaseHash?.();}
+});
+
+test('a genuinely stalled chunk hash still fails at its own verification deadline',async t=>{
+ t.mock.timers.enable({apis:['setTimeout','Date']});
+ let arm=false,releaseChunk,releaseHash,arrived,entered;
+ const held=new Promise(r=>arrived=r),inside=new Promise(r=>entered=r);
+ const receiverCrypto={subtle:{digest(...args){if(!arm)return crypto.subtle.digest(...args);arm=false;return new Promise(resolve=>{releaseHash=()=>resolve(crypto.subtle.digest(...args));entered();});}}};
+ const f=await fixture({window:1,length:1024,timeout:1000,receiverCrypto,holdChunk(release){releaseChunk=release;arrived();}});
+ try{
+  arm=true;let settled=false;const result=f.download(),rejected=assert.rejects(result,/Chunk verification timed out/);result.then(()=>{settled=true;},()=>{settled=true;});await held;
+  t.mock.timers.tick(900);releaseChunk();await inside;
+  t.mock.timers.tick(999);await tick();assert.equal(settled,false);assert.equal(f.events.some(e=>e.type==='fileComplete'||e.type==='fileRetry'),false);
+  t.mock.timers.tick(1);await rejected;releaseHash();await tick();
+  assert.equal(f.events.some(e=>e.type==='fileComplete'||e.type==='fileProgress'),false);
+ }finally{f.close();releaseHash?.();}
 });
