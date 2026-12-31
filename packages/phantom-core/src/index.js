@@ -140,6 +140,7 @@ export function createPhantom({ doorway, origin = 'https://phantom.local',
   return {
     getState() {return structuredClone(networkState);},
     getPeerConnections() {return disposed?[]:engine.peerConnections();},
+    scoutPeer(peer) {return disposed?Promise.resolve(null):engine.scoutPeer(peer);},
     refreshNetworkPermissions(){return networkPermissions.refresh();},
     onState(listener) {
       if(disposed)throw new Error('Phantom instance disposed');
@@ -232,3 +233,6 @@ export {createMembershipAuthority, createMemoryMembershipStore} from './membersh
 export {createMembershipAdmission} from './membership-admission.js';
 export {createMembershipRevocationVerifier} from './membership-proof.js';
 export {createPairingCode,parsePairingCode,pairingCoordinates} from './pairing-code.js';
+export {scoutConnection} from './connection-scout.js';
+export {createCapabilityReport,planConnection} from './connection-planner.js';
+export {createCapabilityExchange} from './capability-exchange.js';
