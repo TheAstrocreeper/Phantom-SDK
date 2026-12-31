@@ -8076,7 +8076,7 @@ export function createNetworkEngine(host) {
     const self=phantomShortKey(selfHKey);
     return [...lastRoster].filter(key=>key!==self&&phantomCommittedMember(key)).map(peerId=>{
       const ent=phantomChatPeers.get(peerId),relationship=phantomRelationships.get(peerId);
-      const blocked=!host.canAdmitPeer(peerId)||phantomIsBlocked(peerId)||phantomIsBlockedBy(peerId)||phantomRelationshipRevoked.has(peerId)||phantomPendingTerminalExits.has(peerId)||__phantomGoneNotified.has(peerId);
+      const blocked=!canUsePeer(peerId)||!host.canAdmitPeer(peerId)||phantomIsBlocked(peerId)||phantomIsBlockedBy(peerId)||phantomRelationshipRevoked.has(peerId)||phantomPendingTerminalExits.has(peerId)||__phantomGoneNotified.has(peerId);
       const ready=!blocked&&phantomRelationshipIsAccepted(relationship)&&ent?.dc?.readyState==='open'&&ent.chatState==='ready'&&ent.chatProof==='chat_hello';
       const state=blocked?'blocked':ready?'ready':ent?.chatAttemptState==='terminal'?'failed':reconnectingPeers.has(peerId)?'recovering':relationship?.endedAt?'closed':relationship?.state&&relationship.state!==VEIL.OUTSIDE?'connecting':'idle';
       return {peerId,state,reason:ready?'chat_hello_verified':blocked?'relationship_unavailable':ent?.chatFault&&ent.chatFault!=='none'?ent.chatFault:relationship?.endReason&&relationship.endReason!=='none'?relationship.endReason:state,

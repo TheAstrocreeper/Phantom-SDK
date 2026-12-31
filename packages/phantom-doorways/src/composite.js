@@ -14,7 +14,13 @@ export function createCompositeDoorway({doorways,recover,openTimeoutMs=8000,mode
    const next=JSON.stringify(peers.map(p=>[p.hKey,p.bootId]));if(next!==fingerprint){fingerprint=next;if(!authority)epoch++;}
    // Provider visibility cannot advance an already committed SYS epoch.
    epoch=authority?.epoch??epoch;
-   const leader=authority?.syscon1??peers[0]?.hKey,mirror=authority?.syscon2??peers[1]?.hKey??null;
+   const leader=authority?.syscon1??peers[0]?.hKey;
+   // An explicit absent mirror is meaningful, not a missing fallback value.
+   const noMirrorHint=slots.some(slot=>
+    slot.hint?.leader===leader&&slot.hint.mirror===null);
+   const mirror=authority
+    ? (authority.syscon2??null)
+    : noMirrorHint ? null : (peers[1]?.hKey??null);
    const extensions={...(source?.extensions??{})};
    delete extensions.syscon1EndpointId;delete extensions.syscon2EndpointId;
    function endpoint(key){if(!key)return undefined;for(const slot of slots){

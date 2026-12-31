@@ -60,3 +60,12 @@ test('adaptive evidence rejects replayed steps, changed lanes, excess repetition
  for(const change of [r=>r[1].profile.windowStep=0,r=>r[1].profile.lanes=[0],r=>r[1].receiver.deliveryWindows[0].bytes++,r=>r[1].profile.windowAdaptive=false]){const r=adaptive([1,2]);change(r);assert.equal(nextRequestWindowProbe(r,[1,2]).status,'inconclusive');}
  assert.equal(nextRequestWindowProbe(adaptive([1,2,2,2]),[1,2]).reason,'adaptive_window_evidence_invalid');
 });
+
+test('adaptive comparison charges the full observed gap against post-startup delivery savings',()=>{
+ const r=adaptive([1,2,2]);
+ for(const t of r){const fast=t.profile.requestWindow===2;const times=fast?[10,30,50,70]:[10,40,70,100];t.receiver.elapsedMs=times.at(-1);t.receiver.deliveryWindows.forEach((w,i)=>w.elapsedMs=times[i]);t.receiver.lanes.forEach(l=>l.maxGapMs=fast?25:10);}
+ const win=nextRequestWindowProbe(r,[1,2]);assert.equal(win.action,'select');assert.equal(win.requestWindow,2);assert.equal(win.status,'measured');assert.equal(win.selectionMetric,'post_startup_interval_rate');
+ const repeat=structuredClone(r[0]);repeat.profile.windowStep=3;r.push(repeat);
+ for(const t of r.filter(t=>t.profile.requestWindow===2))t.receiver.lanes.forEach(l=>l.maxGapMs=50);
+ const lose=nextRequestWindowProbe(r,[1,2]);assert.equal(lose.requestWindow,1);assert.equal(lose.status,'inconclusive');assert.equal(lose.reason,'faster_window_stall_penalty_exceeds_delivery_savings');
+});

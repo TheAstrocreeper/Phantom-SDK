@@ -46,7 +46,7 @@ export function withAdmissionDoorway(adapter,{checkpoint,credential,identity,now
    if(closed)return;
    const keys=new Set(rows.map(row=>row.hKey));
    const leader=keys.has(hint.leader)?hint.leader:rows[0]?.hKey??null;
-   const mirror=keys.has(hint.mirror)&&hint.mirror!==leader?hint.mirror:rows.find(row=>row.hKey!==leader)?.hKey??null;
+   const mirror=hint.mirror===null?null:keys.has(hint.mirror)&&hint.mirror!==leader?hint.mirror:rows.find(row=>row.hKey!==leader)?.hKey??null;
    context.onDiscovery({...hint,peers:rows,leader,mirror});
   });}
   function signal(packet){enqueue(async()=>{

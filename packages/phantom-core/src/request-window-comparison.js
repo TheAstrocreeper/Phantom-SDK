@@ -56,7 +56,7 @@ export function compareRequestWindows(reports,candidates,{maxRateReduction=0.1,m
  * of pretending that one noisy sample established an optimum. */
 export function nextRequestWindowProbe(reports,candidates,{maxRateReduction=0.1,maxGapIncrease=0.1}={}){
  if(JSON.stringify(requestWindowCandidates(candidates,32))!==JSON.stringify(candidates)||!Number.isFinite(maxRateReduction)||maxRateReduction<0||maxRateReduction>0.1||!Number.isFinite(maxGapIncrease)||maxGapIncrease<0||maxGapIncrease>0.1)throw TypeError('Invalid adaptive window comparison');
- const base={adaptive:true,candidates:[...candidates],maxRateReduction,maxGapIncrease};
+ const base={adaptive:true,selectionMetric:'post_startup_interval_rate',gapBudget:'full_observed_gap_penalty',candidates:[...candidates],maxRateReduction,maxGapIncrease};
  const fallback=reason=>({...base,action:'select',status:'inconclusive',reason,requestWindow:candidates[0]});
  if(!Array.isArray(reports)||reports.length>candidates.length*2)return fallback('adaptive_window_budget_invalid');
  const groups=new Map(candidates.map(n=>[n,[]]));const first=reports[0]?.profile;
@@ -66,14 +66,26 @@ export function nextRequestWindowProbe(reports,candidates,{maxRateReduction=0.1,
   const delivery=readRequestWindowDelivery(p,rx);if(!delivery)return fallback('adaptive_window_delivery_invalid');
   const queues=Array.isArray(r.sourceSubmission)&&r.sourceSubmission.length===p.lanes.length&&r.sourceSubmission.every((l,n)=>l.lane===p.lanes[n]&&l.finalQueue?.bufferedBytes===0)&&Array.isArray(rx.queues)&&rx.queues.length===p.lanes.length&&rx.queues.every((l,n)=>l.lane===p.lanes[n]&&l.bufferedBytes===0);
   const transport=Array.isArray(r.sourceTransport)&&r.sourceTransport.length===p.lanes.length&&r.sourceTransport.every((l,n)=>l.lane===p.lanes[n]&&l.change?.counters?.packetsDiscardedOnSend?.status==='observed'&&l.change.counters.packetsDiscardedOnSend.value===0);
-  const rates=delivery.rates.slice(1),measured=delivery.lateRateMin!==null;
-  own.push({trial:r.trial??i+1,rateMin:measured?Math.min(...rates):null,rateMax:measured?Math.max(...rates):null,totalRate:p.bytes*1000/rx.elapsedMs,gap:Math.max(...rx.lanes.map(l=>l.maxGapMs)),clean:measured&&queues&&transport&&Array.isArray(rx.retries)&&rx.retries.length===0,deliveryWindows:delivery.windows});
+  const measured=delivery.lateRateMin!==null;
+  // Compare the complete post-startup interval, not its fastest individual burst.
+  const firstWindow=delivery.windows[0],lastWindow=delivery.windows.at(-1);
+  const lateElapsedMs=lastWindow.elapsedMs-firstWindow.elapsedMs;
+  const lateRate=measured?(lastWindow.bytes-firstWindow.bytes)*1000/lateElapsedMs:null;
+  own.push({trial:r.trial??i+1,rateMin:lateRate,rateMax:lateRate,lateElapsedMs,totalRate:p.bytes*1000/rx.elapsedMs,gap:Math.max(...rx.lanes.map(l=>l.maxGapMs)),clean:measured&&queues&&transport&&Array.isArray(rx.retries)&&rx.retries.length===0,deliveryWindows:delivery.windows});
  }
  const evidence=candidates.map(requestWindow=>{const rows=groups.get(requestWindow),measured=rows.length>0&&rows.every(r=>r.rateMin!==null);return {requestWindow,count:rows.length,eligible:rows.length>0&&rows.every(r=>r.clean),rateMin:measured?Math.min(...rows.map(r=>r.rateMin)):null,rateMax:measured?Math.max(...rows.map(r=>r.rateMax)):null,gapMax:rows.length?Math.max(...rows.map(r=>r.gap)):null,trials:rows};});
  const probe=(requestWindow,reason)=>({...base,action:'probe',status:'collecting',reason,requestWindow,evidence});
  const untested=evidence.find(s=>s.count===0);if(untested)return probe(untested.requestWindow,'survey_untested_candidate');
  const clean=evidence.filter(s=>s.eligible),allClean=clean.length===evidence.length;
- const leader=allClean&&clean.find(s=>clean.every(o=>o===s||s.rateMin>o.rateMax)&&clean.every(o=>s.gapMax<=o.gapMax*(1+maxGapIncrease)));
+ // Charge each candidate its full worst observed gap again, on top of
+ // elapsed delivery (which already includes stalls). This conservative score
+ // penalizes stalls without an arbitrary percentage veto on a faster window.
+ for(const row of evidence){
+  row.deliveryCostMinMs=row.rateMin!==null?Math.min(...row.trials.map(t=>t.lateElapsedMs))+row.gapMax:null;
+  row.deliveryCostMaxMs=row.rateMax!==null?Math.max(...row.trials.map(t=>t.lateElapsedMs))+row.gapMax:null;
+ }
+ const speedLeader=allClean&&clean.find(s=>clean.every(o=>o===s||s.rateMin>o.rateMax));
+ const leader=speedLeader&&clean.every(o=>o===speedLeader||speedLeader.deliveryCostMaxMs<o.deliveryCostMinMs)?speedLeader:null;
  if(leader){
   if(leader.count<2)return probe(leader.requestWindow,'confirm_observed_leader');
   return {...base,action:'select',status:'measured',reason:evidence.length===1?'single_candidate_verified_without_contrast':'confirmed_leader_over_observed_alternatives',requestWindow:leader.requestWindow,evidence};
@@ -83,5 +95,5 @@ export function nextRequestWindowProbe(reports,candidates,{maxRateReduction=0.1,
  const fastest=Math.max(...clean.map(s=>s.rateMax)),gap=Math.min(...clean.map(s=>s.gapMax));
  const bounded=clean.find(s=>s.rateMin>=fastest*(1-maxRateReduction)&&s.gapMax<=gap*(1+maxGapIncrease));
  if(allClean&&bounded)return {...base,action:'select',status:'bounded_tradeoff',reason:'repeated_windows_within_observed_tradeoff',requestWindow:bounded.requestWindow,evidence};
- return {...fallback(clean.length?'adaptive_window_ranges_inconclusive':'clean_window_transport_evidence_unavailable'),requestWindow:clean[0]?.requestWindow??candidates[0],evidence};
+ return {...fallback(speedLeader?'faster_window_stall_penalty_exceeds_delivery_savings':clean.length?'adaptive_window_ranges_inconclusive':'clean_window_transport_evidence_unavailable'),requestWindow:clean[0]?.requestWindow??candidates[0],evidence};
 }

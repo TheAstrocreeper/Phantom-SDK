@@ -117,9 +117,10 @@ These are candidate settings, not a universal optimum or permanent selected valu
 
 The scout uses evidence from the current retained connection generation only.
 It surveys each configured candidate once, then confirms a leader whose slowest
-late delivery window exceeds every alternative's fastest late window without
-regressing the maximum receive gap beyond the configured 10% allowance. Confirmation
-must also meet that condition, with observed zero selected-route send discards,
+observed post-startup interval rate exceeds every alternative's fastest observed
+interval rate. The leader must also have a lower worst-case delivery cost than
+every alternative's best-case cost (post-startup elapsed time plus the full maximum
+observed receive gap). Confirmation must meet both conditions, with observed zero selected-route send discards,
 verified chunks, no application retries and empty queues on both sides. A clear
 leader can therefore finish after `1,2,2` or `1,2,1`; the losing candidate does not
 need a mandatory repeat. Alternatives are observed once, not falsely described as
@@ -134,7 +135,12 @@ verified fallback settles the study. No device history, saved profile, pacing de
 new retry timer or absolute throughput target participates.
 
 Samples use a full configured batch unless capped by
-`scoutRequestWindowSampleChunks` or available file bytes. Four receiver-local byte
+`scoutRequestWindowSampleChunks` or available file bytes. The optional
+`scoutSmallFileMaxBytes` (default `0`, disabled) is a nonnegative safe integer.
+With window comparison enabled, a file at or below a positive threshold qualifies
+one chunk per lane at window 1 instead of repeating a throughput study; it reports
+a skipped comparison, not a measured optimum. Normal verification and clean-subset
+repair still apply. Four receiver-local byte
 windows expose late delivery; the first window includes startup and is not used
 to rank sustained delivery. Whole-trial rates remain available. Queue boundaries
 stay at 1 MiB / 512 KiB throughout the comparison. Reports preserve each decision

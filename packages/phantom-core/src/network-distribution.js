@@ -74,7 +74,7 @@ export function createNetworkDistribution({core, networkId, adminPublicKey, life
   }
   const capabilityExchange=options.capabilityExchange===true?createCapabilityExchange({send:frame,allowed:peerAllowed,localReport:localCapability,onReport:(peer,report)=>{emit('distributionCapability',{peer,report});if(report.protocols.includes(TRANSFER_SCOUT_PROTOCOL)&&!(options.scoutBeforeSend===true&&report.protocols.includes(FILE_WORKLOAD_PROTOCOL)))preflight?.start(peer);}}):null;
   const agreement=capabilityExchange?createPlanAgreement({send:frame,allowed:peerAllowed,localReport:localCapability,remoteReport:peer=>capabilityExchange.get(peer),newId:()=>crypto.randomUUID(),onDecision:result=>emit('distributionPlanDecision',result)}):null;
-  const preflight=scoutEnabled?createTransferScout({self,allowed:peerAllowed,send:frame,runtime,configuration:options.rtcConfiguration,fallback:Math.min(3,maxConnections),comparison:options.scoutComparison,prepareTransport:options.prepareScoutTransport??null,laneRateTradeoff:options.scoutLaneRateTradeoff,sampleBytes:options.scoutSampleBytes,fileWorkloadLimits:{windowComparison:options.scoutRequestWindowComparison===true,windowSampleChunks:options.scoutRequestWindowSampleChunks??null,windowCandidates:options.scoutRequestWindowCandidates??[1,2],progressiveAdmission:options.scoutProgressiveAdmission===true,queueComparison:options.scoutQueueComparison===true,queueBudgetScope:options.scoutQueueBudgetScope??'association',batchSize,maxConnections:Math.min(3,maxConnections),requestWindow:options.requestWindow??8,requestTimeoutMs:options.requestTimeoutMs??10000,sendTimeoutMs:jobTimeoutMs,maxAttemptsPerPeer:options.maxAttemptsPerPeer??2,maxChunkBytes:options.maxChunkBytes??65536},busy:()=>links.size>0,onReport:report=>emit('distributionScout',report)}):null;
+  const preflight=scoutEnabled?createTransferScout({self,allowed:peerAllowed,send:frame,runtime,configuration:options.rtcConfiguration,fallback:Math.min(3,maxConnections),comparison:options.scoutComparison,prepareTransport:options.prepareScoutTransport??null,laneRateTradeoff:options.scoutLaneRateTradeoff,sampleBytes:options.scoutSampleBytes,fileWorkloadLimits:{windowComparison:options.scoutRequestWindowComparison===true,smallFileMaxBytes:options.scoutSmallFileMaxBytes??0,windowSampleChunks:options.scoutRequestWindowSampleChunks??null,windowCandidates:options.scoutRequestWindowCandidates??[1,2],progressiveAdmission:options.scoutProgressiveAdmission===true,queueComparison:options.scoutQueueComparison===true,queueBudgetScope:options.scoutQueueBudgetScope??'association',batchSize,maxConnections:Math.min(3,maxConnections),requestWindow:options.requestWindow??8,requestTimeoutMs:options.requestTimeoutMs??10000,sendTimeoutMs:jobTimeoutMs,maxAttemptsPerPeer:options.maxAttemptsPerPeer??2,maxChunkBytes:options.maxChunkBytes??65536},busy:()=>links.size>0,onReport:report=>emit('distributionScout',report)}):null;
   function clearPeerSetup(peer){
     preflight?.drop(peer);
     for(const asset of assets.values()){
@@ -203,8 +203,16 @@ export function createNetworkDistribution({core, networkId, adminPublicKey, life
     if(links.get(link.job.id)!==link||link.sourceReady||link.dc?.readyState!=='open'||Date.now()>link.job.deadline)return;
     traceChunk({direction:'send',kind:'ready_probe',jobId:link.job.id,peer:link.peer});
     let hasManifest=false;try{files.getManifest(link.job.asset);hasManifest=true;}catch{}
-    link.dc.send(JSON.stringify({kind:'ready_probe',hasManifest,jobId:link.job.id,batch:link.job.batch??0,file:{id:link.job.asset}}));
+    link.dc.send(JSON.stringify({kind:'ready_probe',hasManifest,jobId:link.job.id,batch:link.job.batch??0,continuationReadyProtocol:1,file:{id:link.job.asset}}));
     link.readyTimer=setTimeout(()=>{link.readyTimer=null;probeSource(link);},100);
+  }
+  function answerReadyProbe(link){
+    const request=link.pendingReadyProbe;
+    if(!request||!link.opened||link.transportPreparing||links.get(link.job.id)!==link||link.dc?.readyState!=='open'||(request.batch??0)!==batchOf(link.job))return;
+    link.pendingReadyProbe=null;
+    link.continuationReady=link.reuse&&request.continuationReadyProtocol===1;
+    if(link.job.needsManifest&&!link.manifestShared){link.manifestShared=true;if(request.hasManifest!==true)void files.share(link.peer,link.job.asset).catch(error);}
+    link.dc.send(JSON.stringify({kind:'ready',jobId:link.job.id,batch:batchOf(link.job),continuationReadyProtocol:1,file:{id:link.job.asset}}));
   }
   function prepareFileTransport(link){
     if(link.releaseTransport||!options.prepareTransferTransport)return null;
@@ -222,6 +230,7 @@ export function createNetworkDistribution({core, networkId, adminPublicKey, life
     const nativeSend=dc.send.bind(dc);dc.send=data=>{const result=nativeSend(data);link.submittedBytes+=typeof data==='string'?new TextEncoder().encode(data).byteLength:data.byteLength;return result;};
     const opened=()=>{if(links.get(link.job.id)!==link||link.opened)return;link.opened=true;scout(link,'open');timeline(link,'open',link.queuePolicy?{queuePolicy:link.queuePolicy}:{});emit('distributionConnectionOpened',{jobId:link.job.id,peer:link.peer});
       if(link.job.source===self()&&!link.requireReady&&link.job.needsManifest)void files.share(link.peer,link.job.asset).catch(error);
+      if(link.job.source===self())answerReadyProbe(link);
       if(link.job.receiver===self()){if(link.requireReady)probeSource(link);startReceiver(link);}
     };
     dc.onopen=()=>{if(links.get(link.job.id)!==link||link.opened||link.transportPreparing)return;const preparation=prepareFileTransport(link);if(!preparation){opened();return;}link.transportPreparing=preparation;preparation.then(()=>{link.transportPreparing=null;opened();});};
@@ -230,13 +239,25 @@ export function createNetworkDistribution({core, networkId, adminPublicKey, life
       if(event.data instanceof ArrayBuffer){const item=link.binary;link.binary=null;if(item?.fragment){const f=link.fragment;if(!f||event.data.byteLength!==item.length||f.received!==item.offset){rejectFragment();return;}f.bytes.set(new Uint8Array(event.data),f.received);f.received+=item.length;if(f.received===f.bytes.byteLength){link.fragment=null;traceChunk({direction:'receive',kind:'binary',jobId:link.job.id,peer:link.peer,index:f.file.index});fire('FILE_BIN_CHUNK',{from:link.peer,file:f.file,bytes:f.bytes.buffer});}return;}const file=item;if(file?.id===link.job.asset){traceChunk({direction:'receive',kind:'binary',jobId:link.job.id,peer:link.peer,index:file.index});fire('FILE_BIN_CHUNK',{from:link.peer,file,bytes:event.data});}return;}
       let m;try{m=JSON.parse(event.data);}catch{return;}
       if(m.file?.id!==link.job.asset)return;
-      if(m.kind==='ready_probe'&&m.jobId===link.job.id&&(m.batch??0)===(link.job.batch??0)&&link.job.source===self()){
-        if(link.job.needsManifest&&!link.manifestShared){link.manifestShared=true;if(m.hasManifest!==true)void files.share(link.peer,link.job.asset).catch(error);}
-        dc.send(JSON.stringify({kind:'ready',jobId:link.job.id,batch:link.job.batch??0,file:{id:link.job.asset}}));return;
+      if(m.kind==='ready_probe'&&m.jobId===link.job.id&&link.job.source===self()){
+        const batch=m.batch??0,current=batchOf(link.job);
+        // Reliable ordered delivery needs one request. Retain a request that
+        // beats local transport preparation or the next authorized batch.
+        if(!Number.isSafeInteger(batch)||(batch!==current&&!(link.reuse&&batch===current+1)))return;
+        if(!link.pendingReadyProbe||(link.pendingReadyProbe.batch??0)<=batch)link.pendingReadyProbe=m;
+        answerReadyProbe(link);return;
       }
       if(m.kind==='ready'&&m.jobId===link.job.id&&(m.batch??0)===(link.job.batch??0)&&link.job.receiver===self()){
         traceChunk({direction:'receive',kind:'ready',jobId:link.job.id,peer:link.peer});
+        link.continuationReady=link.reuse&&m.continuationReadyProtocol===1;
         link.sourceReady=true;if(link.readyTimer)clearTimeout(link.readyTimer);link.readyTimer=null;startReceiver(link);return;
+      }
+      if(m.kind==='batch_ready'&&m.continuationReadyProtocol===1&&link.continuationReady&&link.reuse&&link.job.receiver===self()&&m.jobId===link.job.id&&Number.isSafeInteger(m.batch)&&m.batch>=1){
+        // SYS continuation and ordered data-channel readiness can arrive in
+        // either order. Retain only the immediately next authorized transition.
+        if(m.batch===(link.job.batch??0)){link.sourceReady=true;startReceiver(link);}
+        else if(link.completed&&m.batch===(link.job.batch??0)+1)link.pendingBatchReady=m.batch;
+        return;
       }
       if(m.kind==='message'&&m.sys==='PHANTOM_FILE_MANIFEST'&&Number.isInteger(m.file.offset)&&m.file.offset>=0&&Array.isArray(m.file.hashes)&&m.file.hashes.length>0&&m.file.hashes.length<=64&&m.file.offset+m.file.hashes.length<=assets.get(link.job.asset).total&&m.file.hashes.every(h=>/^[0-9a-f]{64}$/.test(h))&&!link.manifestOffsets.has(m.file.offset)){link.manifestOffsets.add(m.file.offset);progress(link);}
       if(m.kind==='message'&&m.sys==='PHANTOM_FILE_REQUEST'&&link.job.indexes.includes(m.file.index)&&!link.requestedIndexes.has(m.file.index)){link.requestedIndexes.add(m.file.index);progress(link);}
@@ -360,7 +381,15 @@ export function createNetworkDistribution({core, networkId, adminPublicKey, life
         if(!link?.reuse||link.dc?.readyState!=='open'||job.asset!==link.job.asset||job.source!==link.job.source||job.receiver!==link.job.receiver||!!job.assigned!==!!link.job.assigned||body.previousBatch!==(link.job.batch??0)||job.batch!==body.previousBatch+1)return;
         if(job.receiver===self()&&!link.completed)return;
         link.job=job;link.started=false;link.completed=false;link.sourceReady=false;link.binary=null;link.fragment=null;link.requestedIndexes.clear();link.activity=0;link.announcedActivity=0;link.leases={};
-        if(job.receiver===self())probeSource(link);
+        if(job.receiver===self()){
+          if(link.continuationReady){
+            link.sourceReady=link.pendingBatchReady===job.batch;link.pendingBatchReady=null;
+            if(link.sourceReady)startReceiver(link);
+          }else probeSource(link);
+        }else if(link.continuationReady&&link.dc?.readyState==='open'){
+          link.dc.send(JSON.stringify({kind:'batch_ready',continuationReadyProtocol:1,jobId:job.id,batch:job.batch,file:{id:job.asset}}));
+        }
+        if(job.source===self())answerReadyProbe(link);
         return;
       }
       await open(job);const pending=pendingSignals.get(job.id)??[];pendingSignals.delete(job.id);for(const message of pending)await safeSignal(message.from,message.body);return;

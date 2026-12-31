@@ -680,3 +680,15 @@ test('receiver rejects a third candidate measurement and skipped adaptive step b
   assert.equal(f.nodes[1].take(ids[0],result.id,0,'asset','still-qualified',[0,1,2],4).requestWindow,4);
  }finally{f.close();}
 });
+
+test('opt-in small-file budget verifies a single chunk per lane without claiming a speed comparison',async()=>{
+ const f=fixture({queueModel:true,fileWorkloadLimits:{windowComparison:true,smallFileMaxBytes:1024*1024,batchSize:8,requestWindow:32}});try{
+  await f.nodes[0].forSend(ids[1],{connectionOnly:true});
+  const report=await f.nodes[0].qualifyFileWorkload(ids[1],{chunkSize:65536,fileBytes:1024*1024}),result=f.nodes[0].get(ids[1]);
+  assert.equal(report.status,'complete');assert.equal(report.profile.chunksPerLane,1);assert.equal(result.fileWorkloads.length,1);
+  assert.equal(result.fileWorkloadWindowComparison.status,'skipped');assert.equal(result.fileWorkloadWindowComparison.reason,'small_file_single_verification');assert.equal(result.connectionPlan.requestPolicy.requestWindow,1);
+ }finally{f.close();}
+});
+test('small-file threshold rejects invalid budgets',()=>{
+ for(const smallFileMaxBytes of [-1,1.5,'1024',Infinity])assert.throws(()=>fixture({fileWorkloadLimits:{smallFileMaxBytes}}),/Invalid small file budget/);
+});

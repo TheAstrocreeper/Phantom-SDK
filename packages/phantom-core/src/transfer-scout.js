@@ -144,7 +144,8 @@ export function createTransferScout({self,allowed,send,runtime=globalThis,config
   const receiverEvidence=s=>({status:s.remoteEvidence.size===s.sentRounds.size&&s.sentRounds.size>0?'complete':s.remoteEvidence.size?'partial':'unavailable',
     expectedRounds:s.sentRounds.size,receivedRounds:s.remoteEvidence.size,observations:structuredClone([...s.remoteEvidence.values()].sort((a,b)=>a.round-b.round))});
   function wire(s,body){if(live(s))send(s.peer,{type:'transferScout',version:8,id:s.id,...body});}
-  const workloadLimits={windowComparison:false,windowSampleChunks:null,windowCandidates:[1,2],progressiveAdmission:false,queueComparison:false,queueBudgetScope:'association',maxConnections:3,batchSize:8,requestWindow:8,requestTimeoutMs:10000,sendTimeoutMs:15000,maxAttemptsPerPeer:2,maxChunkBytes:65536,...fileWorkloadLimits};
+  const workloadLimits={windowComparison:false,smallFileMaxBytes:0,windowSampleChunks:null,windowCandidates:[1,2],progressiveAdmission:false,queueComparison:false,queueBudgetScope:'association',maxConnections:3,batchSize:8,requestWindow:8,requestTimeoutMs:10000,sendTimeoutMs:15000,maxAttemptsPerPeer:2,maxChunkBytes:65536,...fileWorkloadLimits};
+  if(!Number.isSafeInteger(workloadLimits.smallFileMaxBytes)||workloadLimits.smallFileMaxBytes<0)throw TypeError('Invalid small file budget');
   requestWindowCandidates(workloadLimits.windowCandidates,workloadLimits.requestWindow);
   if(workloadLimits.windowSampleChunks!==null&&(!Number.isInteger(workloadLimits.windowSampleChunks)||workloadLimits.windowSampleChunks<1||workloadLimits.windowSampleChunks>64))throw TypeError('Invalid scout request window sample chunks');
   if(typeof workloadLimits.windowComparison!=='boolean'||typeof workloadLimits.progressiveAdmission!=='boolean'||!['association','peer'].includes(workloadLimits.queueBudgetScope)||typeof workloadLimits.queueComparison!=='boolean'||!Number.isInteger(workloadLimits.maxConnections)||workloadLimits.maxConnections<1||workloadLimits.maxConnections>3||!Number.isInteger(workloadLimits.batchSize)||workloadLimits.batchSize<1||workloadLimits.batchSize>64||!Number.isInteger(workloadLimits.requestWindow)||workloadLimits.requestWindow<1||workloadLimits.requestWindow>32||!Number.isFinite(workloadLimits.requestTimeoutMs)||workloadLimits.requestTimeoutMs<=0||!Number.isFinite(workloadLimits.sendTimeoutMs)||workloadLimits.sendTimeoutMs<=0||!Number.isInteger(workloadLimits.maxAttemptsPerPeer)||workloadLimits.maxAttemptsPerPeer<1||workloadLimits.maxAttemptsPerPeer>3||!Number.isInteger(workloadLimits.maxChunkBytes)||workloadLimits.maxChunkBytes<1024||workloadLimits.maxChunkBytes>262144)throw TypeError('Invalid scout file workload limits');
@@ -230,8 +231,9 @@ export function createTransferScout({self,allowed,send,runtime=globalThis,config
   }
   async function qualifyRequestWindows(pool,result,{chunkSize,fileBytes,sourceReadBlockBytes}){
     if(!Number.isInteger(chunkSize)||chunkSize<1024||chunkSize>workloadLimits.maxChunkBytes)return null;
+    const smallFile=fileBytes<=workloadLimits.smallFileMaxBytes;
     let lanes=[...(result.connectionPlan?.lanes??result.lanes)],last=null,step=0,stage='measure',chosen=null;
-    const chunksPerLane=Math.min(workloadLimits.batchSize,workloadLimits.windowSampleChunks??workloadLimits.batchSize,Math.floor(fileBytes/(chunkSize*lanes.length)));
+    const chunksPerLane=Math.min(smallFile?1:workloadLimits.batchSize,workloadLimits.windowSampleChunks??workloadLimits.batchSize,Math.floor(fileBytes/(chunkSize*lanes.length)));
     if(chunksPerLane<1)return {version:2,status:'skipped',reason:'file_smaller_than_one_agreed_chunk_per_lane'};
     let candidates=requestWindowCandidates(workloadLimits.windowCandidates,Math.min(workloadLimits.requestWindow,Math.floor(FILE_RECEIVE_SLOTS/lanes.length),chunksPerLane)),nextCandidate=candidates[0];
     const reports=[];
@@ -246,7 +248,7 @@ export function createTransferScout({self,allowed,send,runtime=globalThis,config
       notify(pool,{phase:'preflight-request-window',...structuredClone(report)});
       const decision=decideFileWorkload(report);
       if(decision.status==='complete'&&cleanWorkload(pool)&&Array.isArray(report.receiver?.queues)&&report.receiver.queues.length===lanes.length&&report.receiver.queues.every((q,i)=>q.lane===lanes[i]&&q.bufferedBytes===0)){
-        if(stage==='measure'){
+        if(stage==='measure'&&!smallFile){
           reports.push(report);
           step++;
           const next=nextRequestWindowProbe(reports,candidates,{maxRateReduction:laneRateTradeoff});result.fileWorkloadWindowComparison=next;
@@ -255,6 +257,7 @@ export function createTransferScout({self,allowed,send,runtime=globalThis,config
           chosen=next.requestWindow;
           if(chosen!==profile.requestWindow){stage='selected';continue;}
         }
+        if(smallFile)result.fileWorkloadWindowComparison={status:'skipped',reason:'small_file_single_verification',requestWindow:profile.requestWindow};
         result.fileWorkload=structuredClone(report);result.fileWorkloads=structuredClone(pool.workloadReports);
         result.fileWorkloadSelection={version:1,status:'verified',trial:state.trial,lanes:[...lanes],rejected:pool.lanes.flatMap((row,lane)=>row.rejected?[lane]:[]),reason:stage==='repair'?'verified_reduced_window_workload':'verified_request_window_workload',requestWindow:profile.requestWindow,queuePolicy:{...profile.queuePolicy}};
         result.status='workload_verified';result.reason=result.fileWorkloadSelection.reason;result.connections=lanes.length;result.lanes=[...lanes];

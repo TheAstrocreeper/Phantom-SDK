@@ -218,3 +218,19 @@ test('raw custom adapter carries the same admission proof without Nostr',async()
  wire.onPacket({type:'concierge_route',videoId:room,syscon1:remote.publicKey.slice(0,16),list:[announcement(remote,credential(remote.publicKey)).row]});
  await tick();assert.equal(hints[0].peers.length,1);session.close();
 });
+
+test('admission preserves an explicit absent mirror without dropping verified peers',async()=>{
+ const local=createNostrIdentity(),remote=createNostrIdentity();
+ const checkpoint=createAdmissionCheckpoint({policy:{authorize:()=>credential(local.publicKey),verify},networkId:room,peerPublicKey:local.publicKey});
+ const c=await checkpoint.authorize();let wire;const hints=[];
+ const adapter=createDoorway({discovery:true,open(ctx){wire=ctx;return {announce(){},reconcile(){},sendSignal(){},close(){}};}});
+ const session=withAdmissionDoorway(adapter,{checkpoint,credential:c,identity:local}).open({roomId:room,peerId:local.publicKey.slice(0,16),onDiscovery:h=>hints.push(h)});
+ try{
+  const own=local.publicKey.slice(0,16),other=remote.publicKey.slice(0,16);
+  session.announce({roomId:room,peerId:own,bootId:'local',t:Date.now()});
+  const peers=[{hKey:own},announcement(remote,credential(remote.publicKey)).row];
+  wire.onDiscovery({roomId:room,leader:own,mirror:null,peers});await tick();
+  assert.equal(hints.at(-1).mirror,null);assert.equal(hints.at(-1).peers.length,2);
+  wire.onDiscovery({roomId:room,leader:own,peers});await tick();assert.equal(hints.at(-1).mirror,other);
+ }finally{session.close();}
+});
