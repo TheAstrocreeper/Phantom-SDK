@@ -1,5 +1,5 @@
 {
-  "name": "@phantom-local/doorways",
+  "name": "@theastrocreeper/phantom-doorways",
   "version": "0.0.1",
   "type": "module",
   "license": "PolyForm-Noncommercial-1.0.0",
@@ -15,9 +15,30 @@
   "dependencies": {
     "@noble/curves": "^2.4.0",
     "@noble/hashes": "^2.4.0",
-    "@phantom-local/core": "0.0.1"
+    "@theastrocreeper/phantom-core": "0.0.1"
   },
   "files": [
-    "src"
-  ]
+    "src",
+    "LICENSE",
+    "NOTICE",
+    "COMMERCIAL.md",
+    "THIRD_PARTY_NOTICES.md",
+    "README.md"
+  ],
+  "description": "Browser entry and discovery/signaling adapters for Phantom SDK.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TheAstrocreeper/Phantom-SDK.git",
+    "directory": "packages/phantom-doorways"
+  },
+  "homepage": "https://github.com/TheAstrocreeper/Phantom-SDK#readme",
+  "bugs": {
+    "url": "https://github.com/TheAstrocreeper/Phantom-SDK/issues"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
 }

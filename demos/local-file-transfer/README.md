@@ -8,8 +8,8 @@ installation it needs no relay, browser, or second device.
 ## Run the example
 
 Use Node.js 22 or later. Run these commands from the Phantom-SDK checkout.
-The packages are installed from local npm tarballs because they have yet to
-be published to npm.
+This example installs from local npm tarballs to test the exact distributable
+packages, independent of the repository workspace or registry publication.
 
 ```bash
 (
@@ -21,7 +21,7 @@ be published to npm.
 
   cd "$demo_dir"
   npm init -y >/dev/null
-  npm install ./phantom-local-core-*.tgz ./phantom-local-doorways-*.tgz
+  npm install ./theastrocreeper-phantom-core-*.tgz ./theastrocreeper-phantom-doorways-*.tgz ./theastrocreeper-phantom-sdk-*.tgz
   node transfer.mjs
 )
 ```

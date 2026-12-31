@@ -20,23 +20,32 @@ See [Device validation and integration notes](docs/device-validation.md) for the
 
 ## Getting started
 
-Use Node.js 22 or later to install the workspace dependencies:
+Phantom SDK targets WebRTC-capable browsers and ES modules. Use Node.js 22 or later for your development environment.
+
+Once the first npm release is published, install the SDK in your application:
 
 ```sh
-npm install
+npm install @theastrocreeper/phantom-sdk
 ```
 
-Import the browser entry in your application with a bundler:
+If you are working from this repository before publication, run `npm ci` and follow the [local file transfer quickstart](demos/local-file-transfer/README.md) to install from local tarballs.
+
+Import the SDK in your application with a browser bundler:
 
 ```js
-import { createBrowserPhantom } from '@phantom-local/doorways/browser';
+import { createBrowserPhantom } from '@theastrocreeper/phantom-sdk';
 
+// Browser A
 const phantom = createBrowserPhantom();
 const network = await phantom.create({ name: 'Alice' });
 const invite = network.invite;
 
-// In a separate browser client:
+// Share invite with Browser B. In that browser:
+// const phantom = createBrowserPhantom();
 // const network = await phantom.join(invite, { name: 'Bob' });
+
+// Close a network when the application no longer needs it:
+// network.close();
 ```
 
 The default entry uses Nostr relay discovery. Developers can configure other doorways. The application owns its interface and how it uses the network.
@@ -136,7 +145,7 @@ Both metadata methods are required together. Stores with only `get`/`put` remain
 For the same peer identity to survive reloads, explicitly create and retain a browser identity seed separately from file metadata:
 
 ```js
-import {createBrowserIdentity, createBrowserPhantom} from '@phantom-local/doorways/browser';
+import {createBrowserIdentity, createBrowserPhantom} from '@theastrocreeper/phantom-doorways/browser';
 
 // These stores belong to your application.
 const identity = (await identityStore.load()) ?? createBrowserIdentity();
@@ -162,14 +171,15 @@ This contract currently covers automatic distribution. Standalone `publishFile`/
 
 Applications can configure an admission checkpoint before relay discovery and peer admission. The developer owns the access rules; Phantom enforces credential verification and expiry. See [authorization integration](docs/admission.md). Without an `admission` configuration, networks retain open admission.
 
-Run the focused checks with `npm test`.
+Run the regression suite with `npm test` and verify packaged installation with `npm run test:package`.
 
 ## Source
 
-- `packages/phantom-core`: networking engine, membership, peer roles, file distribution and admin controls.
-- `packages/phantom-doorways`: browser entry and discovery adapters.
+- `@theastrocreeper/phantom-sdk` (`packages/phantom-sdk`): unified developer entry point.
+- `@theastrocreeper/phantom-core` (`packages/phantom-core`): networking engine, membership, peer roles, file distribution and admin controls.
+- `@theastrocreeper/phantom-doorways` (`packages/phantom-doorways`): browser entry and discovery adapters.
 
-This repository contains SDK source, integration tests, runnable demos, and a relay template. Generated bundles and test reports are excluded. Package names are local workspace names; the SDK is not published on npm.
+This repository contains SDK source, integration tests, runnable demos, and a relay template. Generated bundles and test reports are excluded. The private repository root is a development workspace, not a distributable package. See [npm release instructions](docs/npm-release.md) for packaging and publication.
 
 ## Relay template
 

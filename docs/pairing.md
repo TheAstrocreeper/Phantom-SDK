@@ -31,11 +31,11 @@ protect codes like invitation links and obtain them from the intended inviter.
 ## Public APIs
 
 - Core: `createPairingCode`, `parsePairingCode`, `pairingCoordinates`.
-- `@phantom-local/doorways/pairing-channel`: `openPairingChannel`, a bounded
+- `@theastrocreeper/phantom-doorways/pairing-channel`: `openPairingChannel`, a bounded
   encrypted request/reply channel over an injected doorway.
-- `@phantom-local/doorways/pairing`: `createMembershipPairingHost`,
+- `@theastrocreeper/phantom-doorways/pairing`: `createMembershipPairingHost`,
   `connectMembershipPairing`, `verifyMembershipPeerRequest`.
-- `@phantom-local/doorways/membership-store`: `createBrowserMembershipStore`,
+- `@theastrocreeper/phantom-doorways/membership-store`: `createBrowserMembershipStore`,
   an IndexedDB authority store. Async updates/signing occur outside IDB's live
   transaction; a revision comparison atomically commits only the state read.
   Conflicts retry with fresh state; failed updates never commit partial mutations.

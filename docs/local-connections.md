@@ -1,6 +1,6 @@
 # Local connections (experimental)
 
-The `@phantom-local/doorways/local` export provides the reusable local bootstrap
+The `@theastrocreeper/phantom-doorways/local` export provides the reusable local bootstrap
 and encrypted doorway used by Phantom Share. It has no Android, UI, Node server,
 mDNS, public relay, or file-saving dependency. Existing online pairing stays compatible.
 
@@ -17,7 +17,7 @@ joining client pins the host key. Anyone with the complete bootstrap secret can
 attempt that first identity claim; release it only through authenticated pairing.
 
 ```js
-import {createLocalDoorways} from '@phantom-local/doorways/local';
+import {createLocalDoorways} from '@theastrocreeper/phantom-doorways/local';
 
 const hub = await createLocalDoorways({
   identity,        // SDK identity with publicKey and signPeerProof
@@ -59,7 +59,7 @@ credential by itself. The application validates its bootstrap payload before use
 
 ```js
 import {createPinPairingHost, createPinPairingClient}
-  from '@phantom-local/doorways/local';
+  from '@theastrocreeper/phantom-doorways/local';
 const host = createPinPairingHost({room, pin, hostPublicKey, invitation, pake});
 const client = createPinPairingClient({room, pin, hostPublicKey, peerPublicKey, pake});
 try {
@@ -91,7 +91,7 @@ membership invitation lifetime without changing legacy SDK defaults. Share sets
 
 ## Browser build integration and validation
 
-`@phantom-local/doorways/browser-pake-glue` exports `browserPakeGlue(original)` for
+`@theastrocreeper/phantom-doorways/browser-pake-glue` exports `browserPakeGlue(original)` for
 the pinned spake2-wasm 0.2.0 ESM glue. It removes the dynamic global-object lookup
 while preserving the WASM import ABI, and refuses unfamiliar glue formats. Serve
 the adapted glue and WASM locally. This helper does not initialize WASM, configure

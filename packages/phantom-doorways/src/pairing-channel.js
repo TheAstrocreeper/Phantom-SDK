@@ -2,7 +2,7 @@ import {
   pairingCoordinates,
   sealPairingMessage,
   openPairingMessage,
-} from "@phantom-local/core/internal/pairing-code";
+} from "@theastrocreeper/phantom-core/internal/pairing-code";
 
 /** Encrypted request/reply over a normal doorway, before main-network admission. */
 export async function openPairingChannel({

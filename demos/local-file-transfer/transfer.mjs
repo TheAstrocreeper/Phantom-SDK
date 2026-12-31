@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { createAdminIdentity } from '@phantom-local/core';
-import { createDoorway } from '@phantom-local/doorways';
-import { createBrowserPhantom } from '@phantom-local/doorways/browser';
+import { createAdminIdentity, createDoorway, createBrowserPhantom } from '@theastrocreeper/phantom-sdk';
 import { memoryRTC } from './memory-rtc.mjs';
 
 const peers = new Map();

@@ -12,7 +12,7 @@ backend selection, and compact pairing codes remain application/integration work
 ## Authority and persistence
 
 ```js
-import {createMembershipAuthority} from '@phantom-local/core';
+import {createMembershipAuthority} from '@theastrocreeper/phantom-core';
 
 const authority = await createMembershipAuthority({
   networkId,
@@ -93,7 +93,7 @@ security data and protect it against rollback or unauthorized modification.
 ## Browser integration and live enforcement
 
 ```js
-import {createMembershipAdmission} from '@phantom-local/core';
+import {createMembershipAdmission} from '@theastrocreeper/phantom-core';
 
 const admission = createMembershipAdmission({
   authorityPublicKey, // fixed trusted key; never accept a key asserted by a joiner

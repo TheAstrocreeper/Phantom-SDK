@@ -7,8 +7,8 @@ A shared wrapper gates every adapter before `open(context)` and before outgoing 
 ## Browser integration
 
 ```js
-import { createBrowserPhantom } from '@phantom-local/doorways/browser';
-import { createAdmissionVerifier } from '@phantom-local/core';
+import { createBrowserPhantom } from '@theastrocreeper/phantom-doorways/browser';
+import { createAdmissionVerifier } from '@theastrocreeper/phantom-core';
 
 // Fixed trusted public key supplied by your application deployment.
 // Never obtain the trust key from the requesting peer's credential.

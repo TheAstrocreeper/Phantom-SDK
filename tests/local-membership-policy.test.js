@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createMembershipPairingHost} from '@phantom-local/doorways/pairing';
+import {createMembershipPairingHost} from '@theastrocreeper/phantom-doorways/pairing';
 import {encodeInvite} from '../packages/phantom-core/src/invite.js';
 const networkId='a'.repeat(64),adminPublicKey='b'.repeat(64);
 const invite=encodeInvite({networkId,adminPublicKey,doorways:[{type:'lan'}]});

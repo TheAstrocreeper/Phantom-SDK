@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createLocalDoorways,browserLocalTransport} from '@phantom-local/doorways/local';
+import {createLocalDoorways,browserLocalTransport} from '@theastrocreeper/phantom-doorways/local';
 const localInvitation=(base,secret,hostKey,code)=>JSON.stringify({endpoint:'http://192.168.0.214:42087',secret,hostKey,code,token:'A'.repeat(32)});
 const parseLocalInvitation=JSON.parse;
 import {createNostrIdentity} from '../packages/phantom-doorways/src/nostr-crypto.js';
@@ -8,7 +8,7 @@ import {createAdminIdentity} from '../packages/phantom-core/src/authorization.js
 import {createMembershipAuthority,createMemoryMembershipStore} from '../packages/phantom-core/src/membership.js';
 import {createMembershipPairingHost,connectMembershipPairing,verifyMembershipPeerRequest} from '../packages/phantom-doorways/src/membership-pairing.js';
 import {createRequire} from 'node:module';
-import {createLanPairingHost,createLanPairingClient} from '@phantom-local/doorways/local';
+import {createLanPairingHost,createLanPairingClient} from '@theastrocreeper/phantom-doorways/local';
 import {encodeInvite} from '../packages/phantom-core/src/invite.js';
 const secret='ab'.repeat(32), base='L2:192.168.0.214:42087:'+'A'.repeat(32);
 function pipes(){

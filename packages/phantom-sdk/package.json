@@ -1,0 +1,38 @@
+{
+  "name": "@theastrocreeper/phantom-sdk",
+  "version": "0.0.1",
+  "type": "module",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "exports": {
+    ".": "./src/index.js",
+    "./browser": "./src/browser.js"
+  },
+  "dependencies": {
+    "@theastrocreeper/phantom-core": "0.0.1",
+    "@theastrocreeper/phantom-doorways": "0.0.1"
+  },
+  "description": "Resilient peer-to-peer networking for browser applications.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TheAstrocreeper/Phantom-SDK.git",
+    "directory": "packages/phantom-sdk"
+  },
+  "homepage": "https://github.com/TheAstrocreeper/Phantom-SDK#readme",
+  "bugs": {
+    "url": "https://github.com/TheAstrocreeper/Phantom-SDK/issues"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "src",
+    "LICENSE",
+    "NOTICE",
+    "COMMERCIAL.md",
+    "THIRD_PARTY_NOTICES.md",
+    "README.md"
+  ]
+}
