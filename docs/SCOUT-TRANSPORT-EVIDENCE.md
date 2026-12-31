@@ -1,0 +1,17 @@
+# Transport evidence collected by the browser scout
+
+Each existing outgoing sample completion and each incoming sample completion requests a local getStats observation for the three retained associations. Observations are serialized per association, without polling, retries, timers, additional payloads, or waiting for stats before acknowledging a sample or handing off a file. A stalled getStats call cannot hold up a transfer. Read start/end times use the endpoint's local monotonic clock; observations may finish after the sample they follow, so counter changes are not exact per-sample packet attribution.
+
+The normalized record uses only the selected ICE candidate pair identified by its transport. It preserves pair ID, transport ID, stats timestamp, and available packet/byte send/receive and send-discard counters. Each change compares successive observations of the same selected route. Missing counters, missing identity, a route change, a non-increasing timestamp, or a counter reset produce an explicit unknown value. Cumulative counters are never treated as losses from the current sample.
+
+Kernel UDP receive drops and actual socket receive-buffer capacity remain unavailable through browser WebRTC APIs. A zero browser send-discard count does not establish zero receive loss. These records cannot substitute for the per-socket ADB capture that identified Android receive drops, infer wire loss percentages, or establish link capacity.
+
+Preflight results include the latest available observation per lane, not a guarantee that all pending observations have finished. Share also retains the latest per-lane observation alongside its setup record, independently of raw-log rotation. These additions collect evidence; they do not change the lane-selection or queue-policy qualification rules or automatically import capture results as browser capabilities. The v6 wire protocol and payload budget are unchanged.
+
+## Receiver return path
+
+After each fully received round, the receiver sends one optional `receiverEvidence` message over the existing admitted control path, independently of the sample ACK. It returns per-lane arrival timings, four largest delivery gaps, and the latest completed transport observation. Raw stats rows, candidate addresses and browser/environment identifiers are excluded. Transport observations retain their own round and local read bounds; they are not mislabeled as covering the just-completed round.
+
+The sender accepts evidence only for its current active or retained scout generation and a round it actually transmitted. Round sizes, lane identities, numeric counters and arrival/gap bounds are checked; duplicates and malformed or foreign reports are ignored. At most 25 rounds can be retained per direction. Late reports can update the retained result until the pool is released. Results disclose complete, partial or unavailable return coverage over the transmitted rounds; no wait or retry is added for missing reports or stats. Existing v6 peers that do not send this optional extension remain usable with unavailable coverage.
+
+The setup export retains peer-returned observations separately from local observations, so one sender-side log now contains the receiver's findings too. Peer reports remain advisory. This addition does not change selection thresholds or claim that packet counters at different endpoints have aligned observation windows.

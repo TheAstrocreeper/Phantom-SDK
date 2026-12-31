@@ -46,11 +46,18 @@ export function createPhantomEntry({openContext, relays, doorways, adminPublicKe
     const active=()=>{if(closed)throw new Error('Network closed');if(retired)throw new Error('Network permanently retired');};
     const canUsePeer=peer=>!config.canUsePeer||config.canUsePeer(peer)===true;
     files=createFileDistribution({core,canUsePeer,crypto:config.runtime?.crypto??globalThis.crypto,emit,
-      allowed:(id,target)=>!retired&&!closed&&!lifecycle?.isRevoked(id)&&(!target||!lifecycle?.isRevoked(target)),...Object.fromEntries(Object.entries(config.files??{}).filter(([key])=>['chunkStore','requestTimeoutMs','requestWindow','maxAttemptsPerPeer','maxFileBytes'].includes(key)))});
+      allowed:(id,target)=>!retired&&!closed&&!lifecycle?.isRevoked(id)&&(!target||!lifecycle?.isRevoked(target)),...Object.fromEntries(Object.entries(config.files??{}).filter(([key])=>['chunkStore','requestTimeoutMs','requestWindow','maxAttemptsPerPeer','maxFileBytes','maxChunkBytes'].includes(key)))});
     if(config.distribution)distribution=createNetworkDistribution({core,canUsePeer,networkId:context.networkId,adminPublicKey:context.adminPublicKey,lifecycle,runtime:config.runtime,emit,allowed:(id,target)=>!retired&&!closed&&!lifecycle?.isRevoked(id)&&(!target||!lifecycle?.isRevoked(target)),checkAdmin:()=>adminGate.wait(adminContext()),options:{...config.distribution,...(config.rtcConfiguration!==undefined?{rtcConfiguration:config.rtcConfiguration}:{})}});
     const network={invite,networkId:context.networkId,
       refreshNetworkPermissions:()=>{active();return core.refreshNetworkPermissions?.()??Promise.resolve({localNetwork:{state:'unknown',name:null,reason:'permissions_api_unavailable',nextAction:'none'}});},
       prepareDistributionFile:(file,options)=>{active();if(!distribution)throw new Error('Enable distribution in SDK configuration');return distribution.prepare(file,options);},
+      requestTransferCapabilities:peer=>{active();if(!distribution)throw new Error('Enable distribution in SDK configuration');return distribution.requestCapabilities(peer);},
+      getTransferCapabilities:peer=>{active();return distribution?.getCapabilities(peer)??null;},
+      proposeTransferPlan:(peer,settings)=>{active();if(!distribution)throw new Error('Enable distribution in SDK configuration');return distribution.proposePlan(peer,settings);},
+      getTransferPlan:peer=>{active();return distribution?.getPlan(peer)??null;},
+      getTransferScout:peer=>{active();return distribution?.getScout(peer)??null;},
+      skipTransferScout:()=>{active();distribution?.skipScout();},
+      prepareAgreedDistributionFile:(file,peer,settings)=>{active();if(!distribution)throw new Error('Enable distribution in SDK configuration');return distribution.prepareAgreed(file,peer,settings);},
       distributeFile:(file,options)=>{active();if(!distribution)throw new Error('Enable distribution in SDK configuration');return distribution.publish(file,options);},
       getDistributionState:()=>distribution?.snapshot()??null,
       getDistributedFile:id=>{active();if(!distribution)throw new Error('Enable distribution in SDK configuration');return distribution.getFile(id);},
@@ -69,6 +76,7 @@ export function createPhantomEntry({openContext, relays, doorways, adminPublicKe
       isRevoked:target=>lifecycle?.isRevoked(target)??false,
       on(type,fn){if(closed)throw new Error('Network closed');if(typeof fn!=='function')throw new TypeError('Listener required');if(!handlers.has(type))handlers.set(type,new Set());handlers.get(type).add(fn);return()=>handlers.get(type)?.delete(fn);},
       getState:()=>retired?{...core.getState(),state:'retired',reason:'signed_network_retirement',nextAction:'none'}:core.getState(),snapshot:()=>core.snapshot(),getPeers:()=>structuredClone(peers),getPeerConnections:()=>core.getPeerConnections(),
+      scoutPeer:async peer=>{if(closed||retired)return null;const observation=await core.scoutPeer?.(peer);return closed||retired?null:observation??null;},
       invitePeer:id=>{active();return core.invite(id);},acceptPeer:id=>{active();return core.accept(id);},send:(id,text)=>{active();return core.send(id,text);},
       leave:()=>{active();if(!config.leaveMembership)throw new Error('Configure membership leave before using leave');return config.leaveMembership();},
       refreshMembership:()=>{active();if(!config.refreshMembership)throw new Error('Membership refresh is not configured');return config.refreshMembership();},
