@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 import {webcrypto} from 'node:crypto';
-import {browserPakeGlue} from '@phantom-local/doorways/browser-pake-glue';
+import {browserPakeGlue} from '@theastrocreeper/phantom-doorways/browser-pake-glue';
 const root=new URL('../node_modules/spake2-wasm/mjs/',import.meta.url);
 const original=await readFile(new URL('index_bg.js',root),'utf8');
 const wasm=await readFile(new URL('index_bg.wasm',root));

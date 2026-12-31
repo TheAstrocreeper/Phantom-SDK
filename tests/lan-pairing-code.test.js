@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {encodeLanPairingCode,parseLanPairingCode,newLanPairingPassword} from '@phantom-local/doorways/local';
+import {encodeLanPairingCode,parseLanPairingCode,newLanPairingPassword} from '@theastrocreeper/phantom-doorways/local';
 const alphabet='0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const sample={host:'192.168.0.214',port:46139,password:'2W9X7'};
 test('LAN code carries its private endpoint and PAKE password without lookup',()=>{

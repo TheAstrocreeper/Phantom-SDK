@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
-import {createLanPairingHost,createLanPairingClient,createShortPairingHost,createShortPairingClient} from '@phantom-local/doorways/local';
+import {createLanPairingHost,createLanPairingClient,createShortPairingHost,createShortPairingClient} from '@theastrocreeper/phantom-doorways/local';
 const pake=createRequire(import.meta.url)('spake2-wasm');
 const hostPublicKey='a'.repeat(64),peerPublicKey='b'.repeat(64),route='http://192.168.0.214:46139',password='2W9X7';
 const base='L2:192.168.0.214:46139:'+ 'A'.repeat(32);
@@ -71,7 +71,7 @@ test('online six-character PAKE remains compatible',async()=>{
 });
 
 test('PIN leading zeroes, fixed global budget and transcript binding',async()=>{
-  const {createPinPairingHost,createPinPairingClient}=await import('@phantom-local/doorways/local');
+  const {createPinPairingHost,createPinPairingClient}=await import('@theastrocreeper/phantom-doorways/local');
   const room='c'.repeat(48),pinOptions={room,pin:'0007',hostPublicKey,peerPublicKey,pake};
   for(const pin of [7,'007','00007','abcd'])assert.throws(()=>createPinPairingClient({...pinOptions,pin}));
   for(const override of [{pin:'0008'},{room:'d'.repeat(48)},{hostPublicKey:'d'.repeat(64)}]){

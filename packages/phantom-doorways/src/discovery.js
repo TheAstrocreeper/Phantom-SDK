@@ -1,1 +1,1 @@
-export * from "@phantom-local/core/internal/discovery";
+export * from "@theastrocreeper/phantom-core/internal/discovery";

@@ -1,1 +1,1 @@
-export * from "@phantom-local/core/internal/doorway-interface";
+export * from "@theastrocreeper/phantom-core/internal/doorway-interface";

@@ -1,5 +1,5 @@
 {
-  "name": "@phantom-local/core",
+  "name": "@theastrocreeper/phantom-core",
   "version": "0.0.1",
   "type": "module",
   "license": "PolyForm-Noncommercial-1.0.0",
@@ -15,6 +15,27 @@
     "./internal/pairing-code": "./src/pairing-code.js"
   },
   "files": [
-    "src"
-  ]
+    "src",
+    "LICENSE",
+    "NOTICE",
+    "COMMERCIAL.md",
+    "THIRD_PARTY_NOTICES.md",
+    "README.md"
+  ],
+  "description": "Transport-agnostic peer-to-peer networking engine for Phantom SDK.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TheAstrocreeper/Phantom-SDK.git",
+    "directory": "packages/phantom-core"
+  },
+  "homepage": "https://github.com/TheAstrocreeper/Phantom-SDK#readme",
+  "bugs": {
+    "url": "https://github.com/TheAstrocreeper/Phantom-SDK/issues"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
 }
